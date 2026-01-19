@@ -6,17 +6,27 @@
     group: "{{ ansible_user }}"
     mode: "0700"
 
-- name: Install Windows public key for ops
-  ansible.builtin.authorized_key:
-    user: "{{ ansible_user }}"
+- name: Add Windows public key line (idempotent)
+  ansible.builtin.lineinfile:
+    path: "/home/{{ ansible_user }}/.ssh/authorized_keys"
+    create: true
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+    line: "{{ (lookup('file', 'files/keys/windows_ops.pub') | trim) | regex_replace('\r', '') | regex_replace('^\\ufeff', '') }}"
     state: present
-    key: "{{ lookup('file', 'files/keys/windows_ops.pub') }}"
+    insertafter: EOF
 
-- name: Install bastion-to-internal public key for ops (needed for automation)
-  ansible.builtin.authorized_key:
-    user: "{{ ansible_user }}"
+- name: Add bastion-to-internal public key line (idempotent)
+  ansible.builtin.lineinfile:
+    path: "/home/{{ ansible_user }}/.ssh/authorized_keys"
+    create: true
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+    line: "{{ (lookup('file', 'files/keys/bastion_to_internal.pub') | trim) | regex_replace('\r', '') | regex_replace('^\\ufeff', '') }}"
     state: present
-    key: "{{ lookup('file', 'files/keys/bastion_to_internal.pub') }}"
+    insertafter: EOF
 
 - name: Force cloud-init ssh password auth off
   ansible.builtin.copy:

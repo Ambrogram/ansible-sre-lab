@@ -1,0 +1,7 @@
+baseline_packages:
+  - curl
+  - wget
+  - vim
+  - net-tools
+  - iproute2
+  - tcpdump
