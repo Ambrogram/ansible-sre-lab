@@ -1,0 +1,23 @@
+- name: Baseline packages for all
+  hosts: all
+  become: true
+  roles:
+    - common
+
+- name: SSH hardening on nodes
+  hosts: nodes
+  become: true
+  roles:
+    - ssh_hardening
+
+- name: UFW policy on nodes
+  hosts: nodes
+  become: true
+  roles:
+    - ufw
+
+- name: App service deployment
+  hosts: app
+  become: true
+  roles:
+    - app_nginx

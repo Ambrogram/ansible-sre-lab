@@ -1,0 +1,23 @@
+- name: Install nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+
+- name: Ensure nginx running
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Simple index page
+  ansible.builtin.copy:
+    dest: /var/www/html/index.html
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      <html><body>
+      <h1>app nginx ok</h1>
+      <p>host: {{ inventory_hostname }}</p>
+      </body></html>

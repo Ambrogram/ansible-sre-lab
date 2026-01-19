@@ -1,0 +1,47 @@
+- name: Ensure .ssh dir exists for ops
+  ansible.builtin.file:
+    path: "/home/{{ ansible_user }}/.ssh"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0700"
+
+- name: Install Windows public key for ops
+  ansible.builtin.authorized_key:
+    user: "{{ ansible_user }}"
+    state: present
+    key: "{{ lookup('file', 'files/keys/windows_ops.pub') }}"
+
+- name: Install bastion-to-internal public key for ops (needed for automation)
+  ansible.builtin.authorized_key:
+    user: "{{ ansible_user }}"
+    state: present
+    key: "{{ lookup('file', 'files/keys/bastion_to_internal.pub') }}"
+
+- name: Force cloud-init ssh password auth off
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/50-cloud-init.conf
+    content: "PasswordAuthentication no\n"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart ssh
+
+- name: Install ssh hardening drop-in
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/99-lab-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      PermitRootLogin no
+      PubkeyAuthentication yes
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      ChallengeResponseAuthentication no
+      LogLevel {{ sshd_log_level }}
+  notify: Restart ssh
+
+- name: Validate sshd config
+  ansible.builtin.command: sshd -t
+  changed_when: false

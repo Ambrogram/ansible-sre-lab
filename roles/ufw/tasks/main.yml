@@ -1,0 +1,32 @@
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    update_cache: true
+
+- name: Default deny incoming
+  ansible.builtin.command: ufw default deny incoming
+  changed_when: false
+
+- name: Default allow outgoing
+  ansible.builtin.command: ufw default allow outgoing
+  changed_when: false
+
+- name: Allow SSH from bastion
+  ansible.builtin.command: "ufw allow from {{ item }} to any port {{ node_ssh_port }} proto tcp"
+  loop: "{{ ufw_allow_ssh_from }}"
+  changed_when: false
+  failed_when: false
+
+- name: Enable ufw
+  ansible.builtin.command: ufw --force enable
+  changed_when: false
+
+- name: Show ufw status
+  ansible.builtin.command: ufw status verbose
+  register: ufw_status
+  changed_when: false
+
+- name: Debug ufw status
+  ansible.builtin.debug:
+    var: ufw_status.stdout_lines

@@ -1,0 +1,6 @@
+bastion_ip: "192.168.56.10"
+node_ssh_port: 22
+ufw_allow_ssh_from:
+  - "{{ bastion_ip }}"
+
+sshd_log_level: "VERBOSE"
