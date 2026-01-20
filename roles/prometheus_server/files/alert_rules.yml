@@ -1,0 +1,22 @@
+groups:
+- name: lab-alerts
+  rules:
+  - alert: DiskUsageHighRoot
+    expr: |
+      (1 - (node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} /
+            node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"})) * 100 > 85
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Disk usage high on {{ $labels.instance }}"
+      description: "Root filesystem usage > 85% for 2m (instance={{ $labels.instance }})"
+
+  - alert: NodeExporterPortDown
+    expr: up{job="node"} == 0
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Node exporter scrape down: {{ $labels.instance }}"
+      description: "Prometheus cannot scrape node_exporter on {{ $labels.instance }} for 1m"

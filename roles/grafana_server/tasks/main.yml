@@ -1,0 +1,140 @@
+- name: Install prerequisites for apt over HTTPS
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - apt-transport-https
+      - gnupg
+      - curl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Add Grafana GPG key (keyring)
+  ansible.builtin.shell: |
+    set -e
+    sudo mkdir -p /usr/share/keyrings
+    curl -fsSL https://apt.grafana.com/gpg.key | gpg --dearmor | sudo tee /usr/share/keyrings/grafana.gpg > /dev/null
+  args:
+    creates: /usr/share/keyrings/grafana.gpg
+
+- name: Add Grafana apt repo
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/grafana.list
+    content: "deb [signed-by=/usr/share/keyrings/grafana.gpg] https://apt.grafana.com stable main\n"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install Grafana
+  ansible.builtin.apt:
+    name: grafana
+    state: present
+    update_cache: true
+
+- name: Provision Prometheus datasource
+  ansible.builtin.copy:
+    dest: /etc/grafana/provisioning/datasources/prometheus.yml
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          access: proxy
+          url: http://localhost:9090
+          isDefault: true
+
+- name: Create dashboards dir
+  ansible.builtin.file:
+    path: /var/lib/grafana/dashboards
+    state: directory
+    owner: grafana
+    group: grafana
+    mode: "0755"
+
+- name: Provision dashboard provider
+  ansible.builtin.copy:
+    dest: /etc/grafana/provisioning/dashboards/local.yml
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      apiVersion: 1
+      providers:
+        - name: "local"
+          orgId: 1
+          folder: ""
+          type: file
+          disableDeletion: false
+          updateIntervalSeconds: 10
+          options:
+            path: /var/lib/grafana/dashboards
+
+- name: Install a minimal dashboard JSON
+  ansible.builtin.copy:
+    dest: /var/lib/grafana/dashboards/node-overview.json
+    owner: grafana
+    group: grafana
+    mode: "0644"
+    content: |
+      {% raw %}
+      {
+        "uid": "node-overview",
+        "title": "Node Overview (Lab)",
+        "timezone": "browser",
+        "schemaVersion": 38,
+        "version": 1,
+        "panels": [
+          {
+            "type": "timeseries",
+            "title": "Node Up",
+            "gridPos": { "x": 0, "y": 0, "w": 12, "h": 6 },
+            "targets": [
+              { "expr": "up{job=\"node\"}", "legendFormat": "{{instance}}" }
+            ]
+          },
+          {
+            "type": "timeseries",
+            "title": "CPU (non-idle, %)",
+            "gridPos": { "x": 12, "y": 0, "w": 12, "h": 6 },
+            "targets": [
+              {
+                "expr": "(1 - avg by (instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))) * 100",
+                "legendFormat": "{{instance}}"
+              }
+            ]
+          },
+          {
+            "type": "timeseries",
+            "title": "Memory Available (GB)",
+            "gridPos": { "x": 0, "y": 6, "w": 12, "h": 6 },
+            "targets": [
+              {
+                "expr": "node_memory_MemAvailable_bytes / 1024 / 1024 / 1024",
+                "legendFormat": "{{instance}}"
+              }
+            ]
+          },
+          {
+            "type": "timeseries",
+            "title": "Root FS Used (%)",
+            "gridPos": { "x": 12, "y": 6, "w": 12, "h": 6 },
+            "targets": [
+              {
+                "expr": "(1 - (node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay\"})) * 100",
+                "legendFormat": "{{instance}}"
+              }
+            ]
+          }
+        ],
+        "refresh": "10s"
+      }
+      {% endraw %}
+
+- name: Ensure Grafana running
+  ansible.builtin.service:
+    name: grafana-server
+    state: started
+    enabled: true

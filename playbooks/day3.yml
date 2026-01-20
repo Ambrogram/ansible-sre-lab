@@ -1,0 +1,23 @@
+- name: Install node_exporter everywhere (The Agents)
+  hosts: all
+  become: true
+  roles:
+    - node_exporter
+
+- name: Open monitoring ports (The Network)
+  hosts: all
+  become: true
+  roles:
+    - ufw_monitoring
+
+- name: Install Prometheus (The Brain)
+  hosts: mon
+  become: true
+  roles:
+    - prometheus_server
+
+- name: Install Grafana (The Face)
+  hosts: mon
+  become: true
+  roles:
+    - grafana_server

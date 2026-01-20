@@ -1,0 +1,43 @@
+- name: Install ufw (safety)
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# bastion: allow mon scrape node_exporter
+- name: Bastion allow mon to access 9100
+  ansible.builtin.command: ufw allow from 192.168.56.12 to any port 9100 proto tcp
+  when: inventory_hostname == 'bastion'
+  changed_when: false
+  failed_when: false
+
+# app: allow mon scrape node_exporter
+- name: App allow mon to access 9100
+  ansible.builtin.command: ufw allow from 192.168.56.12 to any port 9100 proto tcp
+  when: inventory_hostname == 'app'
+  changed_when: false
+  failed_when: false
+
+# mon: allow Windows access Grafana/Prometheus UI
+- name: Mon allow Windows to access Grafana 3000
+  ansible.builtin.command: ufw allow from 192.168.56.1 to any port 3000 proto tcp
+  when: inventory_hostname == 'mon'
+  changed_when: false
+  failed_when: false
+
+# 注意：这里就是刚才报错的地方，我补全了横杠
+- name: Mon allow Windows to access Prometheus 9090
+  ansible.builtin.command: ufw allow from 192.168.56.1 to any port 9090 proto tcp
+  when: inventory_hostname == 'mon'
+  changed_when: false
+  failed_when: false
+
+- name: Ensure ufw enabled
+  ansible.builtin.command: ufw --force enable
+  changed_when: false
+
+- name: Show ufw status
+  ansible.builtin.command: ufw status verbose
+  register: ufw_status
+  changed_when: false
